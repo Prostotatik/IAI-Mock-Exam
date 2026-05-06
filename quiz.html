@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mock Exam Quiz Generator</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #10131a;
+      --card: #1a2030;
+      --text: #e6ebff;
+      --muted: #b8c2e8;
+      --accent: #76a9ff;
+      --correct: #2f9e44;
+      --wrong: #d94841;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(180deg, #0d111a 0%, #12182a 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid #2c3652;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 10px; font-size: 1.5rem; }
+    p { color: var(--muted); }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin: 14px 0 20px;
+      flex-wrap: wrap;
+    }
+    input[type="number"] {
+      width: 90px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #39466b;
+      background: #0f1422;
+      color: var(--text);
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: #2d5fc9;
+      color: white;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.secondary { background: #3c496f; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .meta {
+      margin: 10px 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .question-card {
+      margin-top: 16px;
+      border: 1px solid #324068;
+      border-radius: 12px;
+      padding: 16px;
+      background: #151d30;
+    }
+    .question-text {
+      font-size: 1.1rem;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+    .options { display: grid; gap: 10px; }
+    .option-btn {
+      text-align: left;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #3c4d79;
+      background: #101725;
+      color: var(--text);
+    }
+    .option-btn.correct { border-color: var(--correct); background: rgba(47, 158, 68, 0.18); }
+    .option-btn.wrong { border-color: var(--wrong); background: rgba(217, 72, 65, 0.18); }
+    .explanation {
+      margin-top: 14px;
+      border: 1px solid #3d4f7f;
+      border-radius: 10px;
+      background: #10182a;
+      padding: 12px;
+      line-height: 1.45;
+    }
+    .explanation h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+    .topic-reference {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed #4a608f;
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+    .topic-reference h4 {
+      margin: 12px 0 8px;
+      font-size: 0.98rem;
+      color: var(--text);
+    }
+    .topic-reference p { margin: 0 0 10px; }
+    .topic-reference ul { margin: 6px 0 10px 1.2em; padding: 0; }
+    .opt-detail { margin-top: 4px; display: block; opacity: 0.95; }
+    .hidden { display: none; }
+    .score {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0f1728;
+      border: 1px solid #3b4f81;
+    }
+    .tag-correct { color: #8ce99a; }
+    .tag-wrong { color: #ffa8a8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AI Mock Quiz (Randomized)</h1>
+    <p>Questions, options, and terms are in English. Explanations are in Russian.</p>
+
+    <div class="controls">
+      <button id="startBtn">Start New Quiz (21 Questions)</button>
+      <button id="nextBtn" class="secondary" disabled>Next Question</button>
+    </div>
+
+    <div id="meta" class="meta">Press "Start New Quiz" to begin.</div>
+    <div id="questionWrap" class="question-card hidden">
+      <div id="questionText" class="question-text"></div>
+      <div id="options" class="options"></div>
+      <div id="explanation" class="explanation hidden"></div>
+    </div>
+    <div id="scoreBox" class="score hidden"></div>
+  </div>
+
+  <script>
+    const questionBank = [
+      {
+        topic: "Uncertainty",
+        question: "What type of uncertainty appears when information has multiple possible meanings?",
+        options: {
+          A: "Ambiguity",
+          B: "Random noise",
+          C: "Determinism",
+          D: "Optimization"
+        },
+        correct: "A",
+        explanationRu: {
+          general: "В контексте ИИ различают разные источники неопределённости (эпистемическую из-за недостатка информации, неполноту фактов и т.д.). Здесь речь о том, что одно утверждение можно понять несколькими способами — это ambiguity.",
+          options: {
+            A: "<strong>Верный ответ для этой формулировки.</strong> Ambiguity — смысловая многозначность: несколько возможных трактовок одной же репрезентации текста или данных без уточнения контекста.",
+            B: "<strong>Неверно для «несколько трактовок».</strong> Random noise — случайные искажения сигнала (шум в измерении, ошибки канала): не связано с выбором смысла при равносильных интерпретациях. Когда могло бы считаться уместным: при вопросе про качество данных или наблюдений.",
+            C: "<strong>Неверно.</strong> Determinism (детерминизм) — предсказуемость следующего состояния по текущим; это скорее философская/вычислительная установка модели мира, а не классификация типа неопределённости «много интерпретаций». Когда могло быть уместно: спор про предсказуемость симулятора.",
+            D: "<strong>Неверно.</strong> Optimization — задача нахождения экстремума целевой функции при ограничениях; подход к обучению или планированию, а не класс информационной многозначности. Когда могло быть уместно: вопрос про обучение с функцией потерь."
+          },
+          afterVariantsRu: `<h4>Справочно: неопределённость в данных и представлении знаний</h4>
+<p><strong>Vagueness (неточность)</strong> — нечёткие границы понятий (например «высокая температура» без численного порога).</p>
+<p><strong>Ambiguity (неоднозначность)</strong> — разные содержательные интерпретации одной строки символов.</p>
+<p><strong>Incompleteness (неполнота)</strong> — не хватает фактов, чтобы однозначно вывести вывод.</p>
+<p><strong>Epistemic uncertainty</strong> — «мы не знаем истинную модель/параметр»; часто её уменьшают наблюдениями.</p>`
+        }
+      },
+      {
+        topic: "Knowledge Representation",
+        question: "Which type of knowledge is best described as 'knowing how'?",
+        options: {
+          A: "Declarative knowledge",
+          B: "Procedural knowledge",
+          C: "Taxonomic knowledge",
+          D: "Ontological metadata"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Классическое деление: «know that» (утверждаемые факты) и «know how» (умение выполнять задачу, навык, процедура).",
+          options: {
+            A: "<strong>Неверно для «knowing how».</strong> Declarative knowledge — утверждения о мире («Париж — столица Франции», «периметр квадрата 4a» как факт без пошаговой процедуры). Когда звучало бы верным: вопрос «что есть что» без исполнения.",
+            B: "<strong>Верно.</strong> Procedural knowledge — последовательности действий, правила действия («как сварить суп», «как решать систему линейных уравнений»): часто задаётся сценарием или skill rules.",
+            C: "<strong>Неверно.</strong> Taxonomic knowledge — иерархии типов («собака ⊂ млекопитающее ⊂ животное»); это организационная declarative информация.",
+            D: "<strong>Неверно как прямой ответ.</strong> Ontological metadata — описание концептов, отношений в онтологиях Protégé/OWL для совместной семантики; не эквивалентно «knowing how», хотя онтология может ссылаться на действия через роли и процессы."
+          },
+          afterVariantsRu: `<h4>Справочно: где это в системах представления знаний</h4>
+<p><strong>Производственные навыки</strong> описывают rule-based экспертными правилами: IF … THEN … (ближе к procedural при исполнении цепочки).</p>
+<p><strong>Семантические сети/фреймы</strong> чаще несут factual slots; процедуры — отдельные «методы» или прикладной код вывода.</p>`
+        }
+      },
+      {
+        topic: "Logic",
+        question: "In first-order logic, what does ∀x (Student(x) → HasID(x)) mean?",
+        options: {
+          A: "Some students have IDs",
+          B: "All students have IDs",
+          C: "Anyone with an ID is a student",
+          D: "No student has an ID"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Формула читается: «Для любого объекта x, если он студент, то у него есть ID». Истинность при такой импликации допускает существование не-студентов с ID или без.",
+          options: {
+            A: "<strong>Неверно.</strong> «Some students» соответствует ∃x(Student(x) ∧ HasID(x)) — хотя бы один студент с ID. Исходная формула сильнее: требует ID у всех студентов.",
+            B: "<strong>Верно.</strong> Universal quantifier ∀ обязывает импликацию для каждого x: будучи студентом, иметь ID.",
+            C: "<strong>Неверно.</strong> «Anyone with ID is a student» — ∀x(HasID(x) → Student(x)); положение условного и следствия другое.",
+            D: "<strong>Неверно без отрицания.</strong> «No student has ID» — ∃ не подходит просто без ¬; нужна что-то вроде ¬∃x(Student(x) ∧ HasID(x)) или ∀x(Student(x) → ¬HasID(x))."
+          },
+          afterVariantsRu: `<h4>Справочно: кванторы и синтаксис в логике первого порядка (FOL)</h4>
+<p><strong>∀ (for all)</strong> задаёт свойство или обязательное следствие для всех объектов домена (при указанной трактовке домена).</p>
+<p><strong>∃ (there exists)</strong> утверждает существование хотя бы одного свидетеля свойства.</p>
+<p><strong>Импликация P → Q</strong> истинна, если каждый раз, когда P истина, истинна и Q; если P ложно, формула не «ломает» истинность (material implication).</p>
+<p><strong>Сравнение с Prolog ниже:</strong> Prolog описывает реляционный язык ограниченной экспрессивности; полные общие формулы FOL задаются ограниченно (нет «естественного ∀» над всей базой автоматически — вывод задаёт запрос).</p>`
+        }
+      },
+      {
+        topic: "Search Algorithms",
+        question: "Which algorithm guarantees the shortest path in an unweighted graph?",
+        options: {
+          A: "Depth-First Search",
+          B: "Breadth-First Search",
+          C: "Hill Climbing",
+          D: "Random Walk"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "В графе, где каждое ребро имеет «стоимость 1», кратчайший путь — по минимуму числа рёбер. BFS впервые достигает каждую вершину на минимальной глубине от старта.",
+          options: {
+            A: "<strong>В контексте гарантии кратчайшего по числу шагов — неверно.</strong> DFS идёт вглубь; может найти любой простой или непростой путь первым, не обязательно с минимальным числом рёбер. Когда мог бы быть верным DFS: топологическая сортировка на DAG, обход связности, задачи где «первая найденная ветка» не требует минимума.",
+            B: "<strong>Верно</strong> при стандартных условиях (нетривиальный невзвешенный ненаправленный/направленный граф со стартом из одной вершины, единая длина ребра). BFS расширяет фронт по слоям дистанции 1, 2, 3 …",
+            C: "<strong>Неверно здесь:</strong> Hill climbing обычно определён над пространством состояний с эвристикой/оценкой, не классический обход всех достижимых соседей графа в смысле уровней; локальный жадный шаг без гарантии глобального оптимума и тем более без гарантии кратчайшего пути на графе.",
+            D: "<strong>Неверно для гарантии:</strong> Random walk случайный; ожидание может быть долгим, нет ни оптимальности, ни полноты за конечное время. Полезно в MCMC-сэмплинге или random restarts оптимизации — не как алгоритм кратчайшего пути."
+          },
+          afterVariantsRu: `<h4>Справочно: все алгоритмы из вариантов подробнее</h4>
+<p><strong>Breadth-First Search (BFS).</strong> Очередь FIFO: все соседи текущего уровня перед следующим. Сложность O(V+E). Вес рёбер = 1 ⇒ первая встретившаяся длина есть минимум по числу рёбер. В взвешенном графе — не подходит один BFS без модификаций (для этого Dijkstra / A*).</p>
+<p><strong>Depth-First Search (DFS).</strong> Рекурсия/стек: уходит вверх по одной ветке. Память O(глубина). Не минимум пути для общего графа. Применение: топологический порядок, detection циклов, компоненты связности на неориентированном.</p>
+<p><strong>Hill climbing.</strong> Локальный поиск на энергии/цене состояния: выбирай соседа с лучшим значением. Риск плато и локальных максимумов. Не синоним traversal графа в AI planning в смысле «слой за слоем как BFS».</p>
+<p><strong>Random walk.</strong> Случайный выбор ребра; теория графов и вероятностные алгоритмы. Не оптимизация пути.</p>`
+        }
+      },
+      {
+        topic: "Reasoning",
+        question: "You have a target hypothesis and want to prove it from known facts. Which strategy is most suitable?",
+        options: {
+          A: "Forward chaining",
+          B: "Backward chaining",
+          C: "Simulated annealing",
+          D: "Greedy best-first traversal"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "В rule-based выводе есть два классических режима данных-цельных: начать с наблюдений и «наращивать» факты, или начать с гипотезы и искать поддерживающие условия.",
+          options: {
+            A: "<strong>Не лучший ответ здесь.</strong> Forward chaining: применяются правила, чьи условия выполнены текущими фактами в working memory — хорош, когда нужно узнать «что можно вывести вообще» или много возможных интересующих голей.",
+            B: "<strong>Верно.</strong> Backward chaining: ставим конкретную цель (predicate to prove) и раскладываем на подцели («что нужно, чтобы голова правила выполнилась»): как Prolog-подобное SLD-вычисление от запроса.",
+            C: "<strong>Неверно.</strong> Simulated annealing — стохастическая оптимизация (уменьшение «температуры» при приёме иногда худших шагов); не механизм логического вывода по правилам.",
+            D: "<strong>Неверно.</strong> Greedy best-first — эвристический поиск в пространстве состояний (открытый список по h(n)); не то же самое, что доказательство цели в базе знаний, хотя оба называют «поиском»."
+          },
+          afterVariantsRu: `<h4>Справочно: цепочки вывода в экспертных системах</h4>
+<p><strong>Forward chaining</strong> — data-driven: «факты обновились → сработали правила → новые факты».</p>
+<p><strong>Backward chaining</strong> — goal-driven: «хочу доказать G → какие правила дают G → какие подцели нужны».</p>
+<p><strong>Prolog по умолчанию</strong> backward от запроса; forward иногда симулируют циклами assert/retract или специализированными движками OPS5.</p>`
+        }
+      },
+      {
+        topic: "Semantic Networks",
+        question: "In semantic networks, edges primarily represent:",
+        options: {
+          A: "Physical memory addresses",
+          B: "Relationships between concepts",
+          C: "Only numeric confidence values",
+          D: "Compilation directives"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Семантическая сеть граф понятие–связь–понятие: узлы интерпретируются как символические конструкты, дуги — типизированные отношения (is-a, part-of и т.д.).",
+          options: {
+            A: "<strong>Неверно.</strong> Physical memory addresses относятся к реализации на машине RAM; на уровне модели представления это не содержание рёбер.",
+            B: "<strong>Верно.</strong> Edges задают связи между концептами (relations / roles). Подписи на рёбрах критичны: «DOG —(is-a)—> ANIMAL», «WHEEL —(part-of)—> CAR».",
+            C: "<strong>В неверности как «только числа».</strong> Уверенность может быть меткой на ребре (numeric weight) в расширенных сетях, но канонический смысл дуги — не «confidence value» абстрактно, а именно связь понятий; число — добавка.",
+            D: "<strong>Неверно.</strong> Compilation directives — прагматика компилятора (C preprocessor и т.д.), не элемент семантической сети KR."
+          },
+          afterVariantsRu: `<h4>Справочно: семантические сети vs другие представления</h4>
+<p>Близкие идеи: <strong>knowledge graphs</strong> на RDF/OWL («узел — IRI ресурса, ребро — предикат»).</p>
+<p>В <strong>frame systems</strong> скорее типизированные слоты родительского класса; в семантической сете акцент на явных линках между любой парой узлов при допустимом типе ребра.</p>`
+        }
+      },
+      {
+        topic: "Prolog",
+        question: "Given fact has_skill(alice, programming). Which query asks for all people with programming skill?",
+        options: {
+          A: "has_skill(programming, X).",
+          B: "has_skill(X, programming).",
+          C: "skill_has(X, programming).",
+          D: "hasSkill(X, programming)."
+        },
+        correct: "B",
+        explanationRu: {
+          general: "В Prolog факт задаёт упорядоченную кортежну структуру: позиционные аргументы имеют роль только по номеру. Запрос задаёт паттерн с переменными (начинаются с заглавной в типичном Prolog-синтаксисе).",
+          options: {
+            A: "<strong>Неверно как запрос под данный факт.</strong> has_skill(programming, X) трактовал бы второй аргумент как «навык первого места программирования» — смешивает домены человек vs навык. Верным был бы только при другой сигнатуре предиката.",
+            B: "<strong>Верно:</strong> has_skill(X, programming) перебирает все привязки X, где второй терм унифицируется с атомом programming.",
+            C: "<strong>Неверно:</strong> skill_has другой символ функции-предиката; поиск отношения не найдёт has_skill если так не определён alias.",
+            D: "<strong>Неверно типично:</strong> имена должны быть идентификаторами той базы что загружена; hasSkill камелКейс — другой символ; в стандартном Prolog маленькие/большие буквы важны только для переменных (первый символ переменной — большая)."
+          },
+          afterVariantsRu: `<h4>Справочно: синтаксис Prolog для экзамена</h4>
+<p><strong>Факты:</strong> <code>predicate(arg1, arg2).</code> Точка в конце. Атомы — строчные идентификаторы либо в кавычках.</p>
+<p><strong>Правила:</strong> <code>head :- body1, body2.</code> Запятая между целями в теле = логическое И (конъюнкция в SLD).</p>
+<p><strong>Переменная</strong> (с заглавной: <code>X</code>, <code>Who</code>) — узел который должен быть унифицирован из базы или из других целей.</p>
+<p><strong>Запрос</strong> интерактивно или из файла как цель без головы: <code>?- has_skill(X, programming).</code> Система печатает подстановки X.</p>
+<p><strong>Отличие от FOL записи ∃x:</strong> Prolog трактует свободные переменные в запросе как «найди такие экземпляры»; универсальность в правилах кодируется переменными в головке правила («для любых связанных X,Y …» условная семантика клаузал).</p>`
+        }
+      },
+      {
+        topic: "Predicate Logic",
+        question: "How is ∃x ∀y knows(x, y) translated?",
+        options: {
+          A: "Everyone knows someone",
+          B: "There exists someone who knows everyone",
+          C: "No one knows anyone",
+          D: "For every person there exists someone they know"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Порядок кванторов нельзя переставлять без изменения смысла. ∃x слева означает: выбирается один объект x (зависит от модели, что «зафиксировали» перед ∀y), затем ∀y требует knows(x,y) для всех y домена при фиксированном таком свидетеле.",
+          options: {
+            A: "<strong>Неверно.</strong> «Everyone knows someone» типичный бытовой смысл ≈ каждый хоть кого-то знает: логический шаблон <code>∀x ∃y knows(x,y)</code> или близкая вариация (семантику «knows» нужно точнить).",
+            B: "<strong>Верно.</strong> Одна особь x для всех y: есть «звезда», знакомая каждому (в конечном мире возможно тривиально только при малых доменах; формульный смысл именно математический).",
+            C: "<strong>Неверно.</strong> Отрицания нет — формула не утверждает что knows неверно ни для какой пары.",
+            D: "<strong>Неверно именно здесь:</strong> «For every person there exists someone they know» — это уже <code>∀x ∃y knows(x,y)</code> если every person связан именно через ∀ снаружи; порядок кванторов не совпадает с формулой в вопросе."
+          },
+          afterVariantsRu: `<h4>Справочно: ∃ и ∀ и скобки порядка</h4>
+<p><strong>∃ (“there exists”) ∃x P(x)</strong> истинно, если хотя бы один элемент домена можно подставить вместо x так, что P становится истинным.</p>
+<p><strong>∀ (“for all”) ∀x P(x)</strong> истинно, когда P выполняется при любой допустимой интерпретации x.</p>
+<p><strong>Порядок: ∃x ∀y важнее, чем путать его с ∀y ∃x.</strong> Для ∃x∀y возможен один x, связанный со всеми y; для ∀y∃x у каждого y может быть свой (или общий) свидетель — но это уже другая семантическая сила утверждения.</p>
+<h4>Prolog: как не путать кванторную интуицию</h4>
+<p>Запрос <code>?- knows(X,Y).</code> находит любую пару где факт true; это не задаёт один X для всех Y автоматически.</p>
+<p>Выразить именно математическую «один X ко всем Y» средствами чистых фактов <code>knows/2</code> иногда нужен отдельный предикат (напр. один константу <code>maven</code>) или мета-свойство счётчика; на экзамене главное понимание FOL строки символ ∃∃∀, а не реализация в Prolog.</p>
+<p>Синтаксис: переменная в строке языка первого порядка — символ типа x,y; не путать с Prolog где константы маленькие <code>a</code> и переменные <code>X</code>.</p>`
+        }
+      },
+      {
+        topic: "Robotics",
+        question: "What is the primary role of actuators in robotics?",
+        options: {
+          A: "Convert control signals into physical movement",
+          B: "Sense environmental data",
+          C: "Store long-term world models",
+          D: "Label training data"
+        },
+        correct: "A",
+        explanationRu: {
+          general: "Робот — цепочка «сенсоры → восприятие/планирование → управление → исполнители». Actuators переводят электромеханический команда в действие во внешней среде.",
+          options: {
+            A: "<strong>Верно.</strong> Actuators включают моторы постоянного тока, сервоприводы, пневматику, захваты, колёсные узлы и т.д.; получают модулированную команду (PWM, траекторию круга сил).",
+            B: "<strong>Неверно.</strong> Сбор информации из среды — камеры, LiDAR, IMU и т.п.; это роль sensors, не actuators.",
+            C: "<strong>Неверно.</strong> Карта окружения/бэлизна SLAM живёт на стороне ПО памяти, не actuator.",
+            D: "<strong>Неверно.</strong> Annotation training data — задача сбора размеченных выборок для ML оффлайн, не роль исполнительного механизма во время работы робота."
+          },
+          afterVariantsRu: `<h4>Справочно: состав типичной роботической системы</h4>
+<p><strong>Sensors</strong> собирают raw data; preprocessing → state estimation.</p>
+<p><strong>Controller / inference</strong> (иногда NN, иногда MPC) производит управляющий сигнал.</p>
+<p><strong>Actuators + power electronics</strong> подаёт ток, крутящий момент, положение.</p>`
+        }
+      },
+      {
+        topic: "Machine Learning",
+        question: "What best distinguishes reinforcement learning from supervised learning?",
+        options: {
+          A: "RL uses reward signals, supervised uses labeled target outputs",
+          B: "RL cannot handle sequential decisions",
+          C: "Supervised learning does not use data",
+          D: "RL always converges faster"
+        },
+        correct: "A",
+        explanationRu: {
+          general: "Supervised: заранее задан пара (вход, правильный ответ). RL: после действий агента среда выдаёт награду/штраф (иногда только с задержкой); именно это и есть главный вид «обратной связи» в базовой постановке.",
+          options: {
+            A: "<strong>Верно как ключевое методологическое различие.</strong> В supervised целевая переменная в обучении задана; в RL качество решения задаёт траектория и накопленная награда (иногда добавляют imitation learning смешением).",
+            B: "<strong>Неверно.</strong> Последовательные решения (MDP/POMDP) как раз особенность большинства RL постановок (хотя бы эпизоды по шагам).",
+            C: "<strong>Категорически неверно.</strong> Supervised по определению опирается на данные и метки или числовые цели.",
+            D: "<strong>Неверно как универсальный факт.</strong> Обучение с подкреплением может требовать огромное число взаимодействий; convergence не гарантируется для произвольных функций аппроксимации/off-policy стабильности."
+          },
+          afterVariantsRu: `<h4>Справочно: supervised vs reinforcement напоминание</h4>
+<p><strong>Supervised</strong>: regression/classification после фиксации набора признаков; метрики loss на батче.</p>
+<p><strong>Reinforcement</strong>: policy/value functions; эксплорация vs эксплуатация; credit assignment problem.</p>
+<p><strong>Когда кажется «пересечение»</strong>: reward modeling from human preference, imitation + RLHF — но базовое отличие supervisory signal остаётся.</p>`
+        }
+      },
+      {
+        topic: "Expert Systems",
+        question: "Which component in an expert system explains how conclusions were derived?",
+        options: {
+          A: "Knowledge Base",
+          B: "Explanation Module",
+          C: "Working Memory",
+          D: "Sensor Bus"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Экспертная система в классике содержит БЗ (правила, фреймы…), машину вывода, рабочую память кейса и интерфейс; трассировка вывода повышает доверие пользователя.",
+          options: {
+            A: "<strong>Неверно.</strong> Knowledge base — содержание правила/фактов статического характера; explanation не главная задача её структурных объектов хотя они используются при объяснении.",
+            B: "<strong>Верно.</strong> Explanation module формирует Why/Why not ответ через список сработавших правил порядком.",
+            C: "<strong>Неверно.</strong> Working memory — активные временные утверждения наблюдаемости данного случая пациента/диагноз.",
+            D: "<strong>Неверно типичным учебным стандартом.</strong> Sensor bus железячный термин; не часть блок-схемы чистых rule-based эксперт систем."
+          },
+          afterVariantsRu: `<h4>Справочно: типичная архитектура expert system</h4>
+<ul><li><strong>Inference Engine</strong> — применяет правила к рабочей памяти и разрешает конфликты срабатывания.</li>
+<li><strong>Knowledge Base</strong> — статические IF-THEN-правило и объектные фреймы возможно.</li>
+<li><strong>Explanation</strong> — связывает цепочкой IF matched condition ... THEN concluded fact ...</li>
+<li><strong>User Interface</strong> собирает входные факты и показывает результат.</li></ul>`
+        }
+      },
+      {
+        topic: "Deep Learning Applications",
+        question: "Which application typically does NOT require deep neural networks?",
+        options: {
+          A: "Image classification at large scale",
+          B: "Speech recognition in noisy environments",
+          C: "Simple arithmetic calculator",
+          D: "Autonomous driving perception stack"
+        },
+        correct: "C",
+        explanationRu: {
+          general: "Глубокие сети оправданы там, где нужна многослойная нелинейная аппроксимация в высокой размерности. Простые арифметические операторы задаются синтаксисом языка процессора/алгоритмом BigInteger.",
+          options: {
+            A: "<strong>Неверно как ответ «NOT require».</strong> Крупномасштабная классификация изображений практический стандарт — CNN или ViT и подобное.",
+            B: "<strong>Неверно там же.</strong> Речь в шумной среде — типично глубокие последовательные модели (трансформеры и гибриды).",
+            C: "<strong>Верно.</strong> Калькулятор «2+2»: не надо миллионы параметров; достаточно логической схемы ALU/high precision decimal library deterministic.",
+            D: "<strong>Неверно.</strong> Автономное вождение в восприятии использует глубокие сети для сегментации и детекции объектов."
+          },
+          afterVariantsRu: `<h4>Справочно: когда нужны именно «глубокие» модели</h4>
+<p>Критерии: много высокоразмерных сырых данных, нужна устойчивость к вариации, дорого вручную выделить признаки.</p>
+<p>Не глубина: задачи, для которых известен полный точный алгоритм (сортировка, кратчайший путь методом Дейкстры, модели на регулярных языках).</p>`
+        }
+      },
+      {
+        topic: "Supervised Learning",
+        question: "What is the key difference between classification and regression?",
+        options: {
+          A: "Classification predicts categories; regression predicts continuous values",
+          B: "Regression works only with text",
+          C: "Classification cannot use neural networks",
+          D: "Regression has no target variable"
+        },
+        correct: "A",
+        explanationRu: {
+          general: "Supervised learning означает есть обучающие пары (features, target). Вид target определяет формулировку задачи постановки модели.",
+          options: {
+            A: "<strong>Верно концептуально.</strong> Classification: конечный набор меток классов (softmax, cross-entropy); regression: вещественный скаляр или вектор (MSE, Huber).",
+            B: "<strong>Неверно.</strong> Регрессия работает с числами, временными рядами, спектрами и др.; текст может быть источником признаков, но не ограничивает постановку «только текст».",
+            C: "<strong>Неверно.</strong> Классификация текстов и изображений нейросетями — обычная практика.",
+            D: "<strong>Неверно.</strong> Без целевой переменной это уже не supervised regression (скорее другой тип обучения)."
+          },
+          afterVariantsRu: `<h4>Справочно: нюансы границ</h4>
+<p><strong>Ordinal regression</strong> порядковые шкалы промежуточны.</p>
+<p><strong>Multi-label classification</strong> предсказывает несколько меток сразу (не «ровно один класс»).</p>
+<p><strong>Probabilistic classification</strong> выдаёт распределение по классам; задача остаётся классификационной.</p>`
+        }
+      },
+      {
+        topic: "AI Concepts",
+        question: "What is the main limitation of Artificial Narrow Intelligence (ANI)?",
+        options: {
+          A: "It cannot use GPUs",
+          B: "It cannot transfer competence broadly across domains",
+          C: "It cannot learn patterns from data",
+          D: "It cannot make any decisions"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Терминология: ANI (narrow/weak AI), AGI — обобщённый интеллект, ASI — сверхчеловеческий (в курсах может не требоваться). Ограничение ANI именно в узкой специализации.",
+          options: {
+            A: "<strong>Неверно.</strong> GPU — железо для ускорения вычислений; специализация задачи не связана с возможностью использовать GPU.",
+            B: "<strong>Верно базово.</strong> Перенос между доменами ограничен: модель шахмат не «знает медицину», без отдельного обучения данных знаний домена.",
+            C: "<strong>Неверно.</strong> Современные узкие системы часто data-driven (CNN, BERT и т.п.).",
+            D: "<strong>Неверно.</strong> В своей области ANI автоматизирует решение (даже без AGI уровня)."
+          },
+          afterVariantsRu: `<h4>Справочно: три уровня по популярной классификации</h4>
+<p><strong>ANI</strong> — один или несколько связанных навыков под задачу.</p>
+<p><strong>AGI</strong> — обобщение обучения между разнообразными задачами как у человека пока гипотетический уровень.</p>
+<p><strong>ASI</strong> в учебных текстах иногда определяют как гипотетический сверхчеловеческий интеллект во всех задачах.</p>`
+        }
+      },
+      {
+        topic: "Expert Systems",
+        question: "In a rule-based expert system, where are current case facts usually stored?",
+        options: {
+          A: "Knowledge Base",
+          B: "Compiler cache",
+          C: "Working Memory",
+          D: "Explanation trace only"
+        },
+        correct: "C",
+        explanationRu: {
+          general: "При работе с кейсом («пациент температура 39») временные измерения попадают в оперативную память вывода; статические правила («если лихорадка долго…») живут в базе знаний.",
+          options: {
+            A: "<strong>Не для текущего наблюдения.</strong> Knowledge base держит общепринятый долговременный контент (правило if-then, протоколы класса онтологий).",
+            B: "<strong>Неверно постановка термина.</strong> Compiler cache оптимизации компилятора исходников не часть AI inference pipeline терминологии.",
+            C: "<strong>Верно часто называют working memory.</strong> Альтернативные названия textbooks: fact base / blackboard архитектура shared memory аналогично.",
+            D: "<strong>Неверно исключительный.</strong> Explanation trace — журнал шагов доказательства; факты наблюдения хранят отдельно активно."
+          },
+          afterVariantsRu: `<h4>Справочно: жизненный цикл факта в экспертной системе</h4>
+<p>Пользователь/User interface ввод assertion → <strong>working memory</strong> обновляет → <strong>inference engine</strong> срабатывает совпадения pattern → новые derived факты добавляются снова память.</p>
+<p>База знаний обычно не меняется от сессии к сессии, пока инженер знаний явно не добавит или не изменит правила.</p>`
+        }
+      },
+      {
+        topic: "ML Task Selection",
+        question: "Which approach is most suitable for discovering customer segments without predefined labels?",
+        options: {
+          A: "Supervised learning",
+          B: "Unsupervised learning",
+          C: "Reinforcement learning",
+          D: "Rule compilation"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Сегментация = найти группы схожих клиентов по признакам (R, F, M покупок демография) без заранее заданных названий сегментов.",
+          options: {
+            A: "<strong>Неверно.</strong> Нужны метки класса сегментов заранее; у нас «без predefined labels» условие вопроса.",
+            B: "<strong>Верно стандарт.</strong> k-means, Gaussian mixture, hierarchical clustering, DBSCAN возможны; возможно связать с dimensionality reduction (PCA+t-SNE) визуализации.",
+            C: "<strong>Неверно задача-постановкой.</strong> RL требует среды, действий reward сигналов переход состояний MDP структуру — не главный метод кластера потребителей в табличной базе.",
+            D: "<strong>Неверно методологический.</strong> Rule compilation эксперт задаёт правило вручную — не обнаружение структуры автоматической ML unsupervised статистической."
+          },
+          afterVariantsRu: `<h4>Справочно: обзор обучения по типам сигналов</h4>
+<p><strong>Supervised</strong> — метки есть (классы или числа).</p>
+<p><strong>Unsupervised</strong> — меток нет: поиск групп и плотностей manifold.</p>
+<p><strong>Semi-supervised</strong> часть точек имеет метки остальное нет.</p>
+<p><strong>Self-supervised</strong> генерирует псевдо-метки из структуры данных (контрастное обучение) — продвинутая тема курса возможно отдельно.</p>`
+        }
+      },
+      {
+        topic: "AI Ethics & Philosophy",
+        question: "Which thought experiment questions whether symbol manipulation alone equals understanding?",
+        options: {
+          A: "The Chinese Room Argument",
+          B: "The Trolley Problem",
+          C: "The Frame Problem",
+          D: "The Ship of Theseus"
+        },
+        correct: "A",
+        explanationRu: {
+          general: "Философия разума: strong AI vs syntax processing; Chinese Room критикует идею что прохождение behavioral test (как речь на китайском по инструкции) доказывает понимание.",
+          options: {
+            A: "<strong>Верно.</strong> Аргумент Серла: человек в комнате манипулирует символами по книге правил, не понимая китайский; снаружи ответ корректен — спор именно о семантическом понимании.",
+            B: "<strong>Неверно как ответ.</strong> Trolley problem dilemmas utilitarian vs deontological выбор жертвы вагонетки — этика действия агента автономного.",
+            C: "<strong>Неверно тема.</strong> Frame problem (McCarthy/Hayes) в ИИ — какие факты остаются истинными при действии и как не перечислять всё подряд; это не аргумент Серла о символах.",
+            D: "<strong>Неверно тема.</strong> Корабль Тесея — о тождестве объекта при постепенной замене частей, а не о том, равно ли манипулирование символами пониманию."
+          },
+          afterVariantsRu: `<h4>Справочно: соседние мысленные эксперименты на экзамене могут спутать</h4>
+<p><strong>Turing Test</strong> — имитационная игра: судья отличает человека и машину по диалогу; не тот же фокус что Chinese Room (Серл направлен против интерпретации прохождения теста как понимание).</p>
+<p><strong>Chinese Room</strong> подчёркивает различие syntax (формальные правила) и semantics (смысл).</p>`
+        }
+      },
+      {
+        topic: "Frame-Based Representation",
+        question: "In frame-based knowledge representation, what are default values mainly used for?",
+        options: {
+          A: "Encrypting sensitive attributes",
+          B: "Assuming typical values when specific ones are missing",
+          C: "Replacing all inheritance links",
+          D: "Generating random instances"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Фрейм (Minsky) — шаблон объекта со слотами (attributes); default slot value подставляет «обычное» если экземпляр молчит.",
+          options: {
+            A: "<strong>Неверно.</strong> Шифрование — защита данных; слот может хранить зашифрованное значение, но это не смысл default.",
+            B: "<strong>Верно.</strong> Например у класса «птица» default «умеет летать» до известного контрпримера пингвин.",
+            C: "<strong>Неверно.</strong> Наследование (is-a) переносит структуру и значения с родителя; defaults дополняют, а не вытесняют всю иерархию.",
+            D: "<strong>Неверно.</strong> Случайная генерация — другой механизм (стохастические модели); default детерминирован типичный."
+          },
+          afterVariantsRu: `<h4>Справочно: фреймы и семантика слотов</h4>
+<p><strong>Slot</strong> — поле с типом, ограничениями, при необходимости attached procedure (if-needed / if-added демоны у Minsky подхода).</p>
+<p><strong>Inheritance exception</strong> переопределяет default конкретного подкласса.</p>`
+        }
+      },
+      {
+        topic: "Search Strategies",
+        question: "What is a key weakness of hill climbing search?",
+        options: {
+          A: "It always requires labeled datasets",
+          B: "It can get stuck in local optima",
+          C: "It explores all states exhaustively",
+          D: "It only works on weighted trees"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Hill climbing выбирает соседа с лучшим значением целевой функции objective до локального оптимума останов.",
+          options: {
+            A: "<strong>Неверно.</strong> Размеченные датасеты — понятие supervised ML; hill climbing работает над состояниями search space произвольной постановки.",
+            B: "<strong>Верно.</strong> Жадный шаг может привести к локальному максимуму, «плато» (равное значение у соседей) или узкому горлышку состояний — для этого есть варианты типа stochastic hill climbing, simulated annealing, random restart.",
+            C: "<strong>Неверно.</strong> Полный перебор перечисляет (почти) всё состояние пространства; hill climbing переходит только к ограниченному числу соседей.",
+            D: "<strong>Неверно как универсальное ограничение.</strong> Пространство поиска может быть граф, дерево или непрерывная параметризация; «только weighted tree» не определяет метод."
+          },
+          afterVariantsRu: `<h4>Справочно: варианты из ответов и смежные идеи</h4>
+<p><strong>Labeled dataset</strong> набор пар (input,label) для обучения классификатора регрессора — не требование hill climbing как эвристики поиска.</p>
+<p><strong>Local optimum / plateau</strong> причины неудачи hill climbing.</p>
+<p><strong>Exhaustive search</strong> — полный перебор: на конечном пространстве находит глобальный оптимум ценой очень высокой вычислительной сложности.</p>
+<p><strong>Weighted tree / graph</strong> может моделировать пространство ходов; hill climbing там лишь один из стратегий обхода.</p>`
+        }
+      },
+      {
+        topic: "Logic Syntax",
+        question: "Which statement correctly describes predicate logic compared to propositional logic?",
+        options: {
+          A: "Predicate logic cannot use variables",
+          B: "Predicate logic can express relations between objects using predicates and quantifiers",
+          C: "Propositional logic is strictly more expressive",
+          D: "Predicate logic cannot represent negation"
+        },
+        correct: "B",
+        explanationRu: {
+          general: "Propositional logic: атомы P,Q без внутренней структуры. Predicate (first-order) logic: предикаты P(x), функции f(x), кванторы ∀∃, равенство иногда.",
+          options: {
+            A: "<strong>Неверно.</strong> Переменные и их связывание кванторами — суть FOL.",
+            B: "<strong>Верно.</strong> Можно выразить «все студенты», «существует преподаватель» структурно — в пропозициональной логике пришлось бы бесконечно перечислять имена.",
+            C: "<strong>Неверно.</strong> FOL строго выразительнее для отношений произвольной арности (при стандартной семантике конечных структур различий много).",
+            D: "<strong>Неверно.</strong> ¬P(x) допустимо; отрицание базовая связка обеих логик."
+          },
+          afterVariantsRu: `<h4>Справочно: предикатная vs пропозициональная и связь с Prolog</h4>
+<p><strong>Propositional</strong>: формулы из букв и ∧∨¬→; модель — набор истинности атомов.</p>
+<p><strong>Predicate</strong>: интерпретация домен + функции + отображение предикатов на отношения; формулы рекурсивно истинны.</p>
+<p><strong>Prolog</strong> ближе к <strong>логике Хорна</strong> (фрагмент ИПЛ): клауза с одной положительной литералой в голове; вывод — SLD-резолюция. В запросах нет символа ∀: «для всех» в правилах выражают переменные в заголовке и теле правила совместно с унификацией.</p>`
+        }
+      },
+      {
+        topic: "Robotics Components",
+        question: "What is the primary role of sensors in a robotic system?",
+        options: {
+          A: "Providing energy to motors",
+          B: "Converting control decisions into movement",
+          C: "Collecting information from the environment",
+          D: "Storing source code backups"
+        },
+        correct: "C",
+        explanationRu: {
+          general: "Сенсор преобразует физическую величину в электрический сигнал/цифровой поток для контроллера (часто с шумом и калибровкой).",
+          options: {
+            A: "<strong>Неверно.</strong> Энергия аккумулятор/БП; датчик потребляет мало питания но не «питает моторы».",
+            B: "<strong>Неверно.</strong> Исполнение движения — actuators (см. зеркальный вопрос ранее в квизе).",
+            C: "<strong>Верно.</strong> Примеры: камера, LiDAR, IMU, энкодер, силомомент на суставе.",
+            D: "<strong>Неверно.</strong> Репозиторий кода — инфраструктура разработки, не роль сенсора в цикле управления."
+          },
+          afterVariantsRu: `<h4>Справочно: классы сенсоров и обработка</h4>
+<p><strong>Exteroceptive</strong> среда внешняя (vision range).</p>
+<p><strong>Proprioceptive</strong> внутреннее состояние механизма joint angles velocities.</p>
+<p>Цепочка: сенсор → фильтр (Kalman) → state estimation → планирование → приводы.</p>`
+        }
+      }
+    ];
+
+    const startBtn = document.getElementById("startBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const meta = document.getElementById("meta");
+    const questionWrap = document.getElementById("questionWrap");
+    const questionText = document.getElementById("questionText");
+    const optionsEl = document.getElementById("options");
+    const explanationEl = document.getElementById("explanation");
+    const scoreBox = document.getElementById("scoreBox");
+
+    let activeQuiz = [];
+    let index = 0;
+    let score = 0;
+    let answered = false;
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startQuiz() {
+      const available = shuffle(questionBank);
+      activeQuiz = available.slice(0, 21);
+      index = 0;
+      score = 0;
+      answered = false;
+      scoreBox.classList.add("hidden");
+      questionWrap.classList.remove("hidden");
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      answered = false;
+      nextBtn.disabled = true;
+      explanationEl.classList.add("hidden");
+      explanationEl.innerHTML = "";
+
+      const q = activeQuiz[index];
+      meta.textContent = `Question ${index + 1} / ${activeQuiz.length} | Topic: ${q.topic}`;
+      questionText.textContent = q.question;
+      optionsEl.innerHTML = "";
+
+      Object.entries(q.options).forEach(([key, value]) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.type = "button";
+        btn.textContent = `${key}. ${value}`;
+        btn.addEventListener("click", () => selectAnswer(key));
+        optionsEl.appendChild(btn);
+      });
+    }
+
+    function buildExplanation(question, selectedKey) {
+      const expl = question.explanationRu || {};
+      const isCorrect = selectedKey === question.correct;
+      const lines = [];
+      lines.push(`<h3>${isCorrect ? "Верно" : "Неверно"} — правильный ответ: ${question.correct}</h3>`);
+      lines.push(`<p>${expl.general || ""}</p>`);
+      lines.push("<p><strong>Разбор вариантов:</strong></p><ul>");
+      Object.entries(question.options).forEach(([key, text]) => {
+        const mark = key === question.correct ? "✅" : "•";
+        const item = expl.options[key] || "Пояснение не задано.";
+        lines.push(`<li>${mark} <strong>${key}. ${text}</strong><span class="opt-detail">${item}</span></li>`);
+      });
+      lines.push("</ul>");
+      if (expl.afterVariantsRu) {
+        lines.push(`<div class="topic-reference">${expl.afterVariantsRu}</div>`);
+      }
+      return lines.join("");
+    }
+
+    function selectAnswer(key) {
+      if (answered) return;
+      answered = true;
+
+      const q = activeQuiz[index];
+      const btns = [...document.querySelectorAll(".option-btn")];
+      btns.forEach((btn) => {
+        const optionKey = btn.textContent[0];
+        if (optionKey === q.correct) {
+          btn.classList.add("correct");
+        }
+        if (optionKey === key && key !== q.correct) {
+          btn.classList.add("wrong");
+        }
+        btn.disabled = true;
+      });
+
+      if (key === q.correct) score += 1;
+
+      explanationEl.innerHTML = buildExplanation(q, key);
+      explanationEl.classList.remove("hidden");
+      nextBtn.disabled = false;
+    }
+
+    function nextQuestion() {
+      if (index < activeQuiz.length - 1) {
+        index += 1;
+        renderQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    function showResults() {
+      questionWrap.classList.add("hidden");
+      const percent = Math.round((score / activeQuiz.length) * 100);
+      scoreBox.innerHTML = `
+        <strong>Quiz finished.</strong><br>
+        Correct answers: <span class="tag-correct">${score}</span> / ${activeQuiz.length}<br>
+        Score: <span class="${percent >= 70 ? "tag-correct" : "tag-wrong"}">${percent}%</span><br><br>
+        Use "Start New Quiz" to get another random set.
+      `;
+      scoreBox.classList.remove("hidden");
+      meta.textContent = "Completed.";
+      nextBtn.disabled = true;
+    }
+
+    startBtn.addEventListener("click", startQuiz);
+    nextBtn.addEventListener("click", nextQuestion);
+  </script>
+</body>
+</html>
